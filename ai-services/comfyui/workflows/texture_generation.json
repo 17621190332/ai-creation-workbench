@@ -1,0 +1,429 @@
+{
+  "version": "1.0",
+  "name": "AI创作工作台 - 纹理生成工作流",
+  "description": "生成游戏纹理贴图，支持无缝平铺、PBR材质通道、法线贴图等",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "CheckpointLoaderSimple",
+      "title": "加载模型",
+      "pos": [50, 100],
+      "inputs": [
+        {
+          "name": "ckpt_name",
+          "type": "combo",
+          "value": "flux_dev.safetensors",
+          "options": ["flux_dev.safetensors", "flux_schnell.safetensors", "sd3.5_large.safetensors"]
+        }
+      ],
+      "outputs": [
+        {"name": "MODEL", "type": "MODEL", "links": [1]},
+        {"name": "CLIP", "type": "CLIP", "links": [2]},
+        {"name": "VAE", "type": "VAE", "links": [3]}
+      ]
+    },
+    {
+      "id": 2,
+      "type": "CLIPTextEncode",
+      "title": "正向提示词 - 纹理",
+      "pos": [50, 350],
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": [2]
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "multiline": true,
+          "value": "seamless tileable texture, game texture, PBR material, diffuse map, highly detailed, professional quality, tileable pattern, 4K resolution, game development asset"
+        }
+      ],
+      "outputs": [
+        {"name": "CONDITIONING", "type": "CONDITIONING", "links": [4]}
+      ]
+    },
+    {
+      "id": 3,
+      "type": "CLIPTextEncode",
+      "title": "负向提示词",
+      "pos": [50, 520],
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": [2]
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "multiline": true,
+          "value": "seams, edges, borders, non-tileable, visible grid, low resolution, blurry, noisy, artifacts, watermark, text"
+        }
+      ],
+      "outputs": [
+        {"name": "CONDITIONING", "type": "CONDITIONING", "links": [5]}
+      ]
+    },
+    {
+      "id": 4,
+      "type": "EmptyLatentImage",
+      "title": "纹理尺寸",
+      "pos": [50, 690],
+      "inputs": [
+        {
+          "name": "width",
+          "type": "int",
+          "value": 1024,
+          "min": 64,
+          "max": 4096,
+          "step": 8,
+          "description": "纹理宽度（建议 2 的幂次）"
+        },
+        {
+          "name": "height",
+          "type": "int",
+          "value": 1024,
+          "min": 64,
+          "max": 4096,
+          "step": 8,
+          "description": "纹理高度（建议 2 的幂次）"
+        },
+        {
+          "name": "batch_size",
+          "type": "int",
+          "value": 1
+        }
+      ],
+      "outputs": [
+        {"name": "LATENT", "type": "LATENT", "links": [6]}
+      ]
+    },
+    {
+      "id": 5,
+      "type": "KSamplerAdvanced",
+      "title": "采样器",
+      "pos": [350, 350],
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [1]
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": [4]
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "links": [5]
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "links": [6]
+        },
+        {
+          "name": "add_noise",
+          "type": "boolean",
+          "value": true
+        },
+        {
+          "name": "noise_seed",
+          "type": "int",
+          "value": 42,
+          "control_after_generate": "randomize"
+        },
+        {
+          "name": "steps",
+          "type": "int",
+          "value": 25,
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "cfg",
+          "type": "float",
+          "value": 7.0
+        },
+        {
+          "name": "sampler_name",
+          "type": "combo",
+          "value": "euler"
+        },
+        {
+          "name": "scheduler",
+          "type": "combo",
+          "value": "normal"
+        },
+        {
+          "name": "start_at_step",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "end_at_step",
+          "type": "int",
+          "value": 10000
+        },
+        {
+          "name": "return_with_leftover_noise",
+          "type": "boolean",
+          "value": false
+        }
+      ],
+      "outputs": [
+        {"name": "LATENT", "type": "LATENT", "links": [7]}
+      ]
+    },
+    {
+      "id": 6,
+      "type": "VAEDecode",
+      "title": "VAE 解码",
+      "pos": [650, 350],
+      "inputs": [
+        {
+          "name": "vae",
+          "type": "VAE",
+          "links": [3]
+        },
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "links": [7]
+        }
+      ],
+      "outputs": [
+        {"name": "IMAGE", "type": "IMAGE", "links": [8]}
+      ]
+    },
+    {
+      "id": 7,
+      "type": "MakeSeamless",
+      "title": "无缝平铺处理",
+      "pos": [650, 550],
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [8]
+        },
+        {
+          "name": "mode",
+          "type": "combo",
+          "value": "both",
+          "options": ["horizontal", "vertical", "both"]
+        },
+        {
+          "name": "blend_width",
+          "type": "int",
+          "value": 64,
+          "min": 0,
+          "max": 512,
+          "description": "边缘混合宽度"
+        }
+      ],
+      "outputs": [
+        {"name": "IMAGE", "type": "IMAGE", "links": [9]}
+      ]
+    },
+    {
+      "id": 8,
+      "type": "PreviewImage",
+      "title": "预览",
+      "pos": [950, 350],
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [9]
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "SaveImage",
+      "title": "保存纹理",
+      "pos": [950, 550],
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [9]
+        },
+        {
+          "name": "filename_prefix",
+          "type": "string",
+          "value": "ai_workbench/textures/diffuse"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "DepthAnything_V2",
+      "title": "法线贴图生成 (可选)",
+      "pos": [1250, 100],
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [9]
+        },
+        {
+          "name": "model",
+          "type": "combo",
+          "value": "depth_anything_v2_vitl.pth"
+        }
+      ],
+      "outputs": [
+        {"name": "DEPTH_MAP", "type": "IMAGE", "links": [10]}
+      ]
+    },
+    {
+      "id": 11,
+      "type": "DepthToNormal",
+      "title": "深度转法线",
+      "pos": [1250, 300],
+      "inputs": [
+        {
+          "name": "depth",
+          "type": "IMAGE",
+          "links": [10]
+        },
+        {
+          "name": "strength",
+          "type": "float",
+          "value": 1.0,
+          "min": 0.0,
+          "max": 5.0
+        }
+      ],
+      "outputs": [
+        {"name": "NORMAL", "type": "IMAGE", "links": [11]}
+      ]
+    },
+    {
+      "id": 12,
+      "type": "SaveImage",
+      "title": "保存法线贴图",
+      "pos": [1550, 300],
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [11]
+        },
+        {
+          "name": "filename_prefix",
+          "type": "string",
+          "value": "ai_workbench/textures/normal"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "ImageToRoughness",
+      "title": "粗糙度贴图 (可选)",
+      "pos": [1250, 550],
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [9]
+        },
+        {
+          "name": "invert",
+          "type": "boolean",
+          "value": false
+        }
+      ],
+      "outputs": [
+        {"name": "ROUGHNESS", "type": "IMAGE", "links": [12]}
+      ]
+    },
+    {
+      "id": 14,
+      "type": "SaveImage",
+      "title": "保存粗糙度贴图",
+      "pos": [1550, 550],
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [12]
+        },
+        {
+          "name": "filename_prefix",
+          "type": "string",
+          "value": "ai_workbench/textures/roughness"
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "title": "模型加载",
+      "bounding": [40, 60, 280, 100],
+      "color": "#3f789e"
+    },
+    {
+      "title": "纹理提示词",
+      "bounding": [40, 310, 280, 300],
+      "color": "#6b8e23"
+    },
+    {
+      "title": "生成与平铺",
+      "bounding": [340, 310, 600, 350],
+      "color": "#8e6b23"
+    },
+    {
+      "title": "预览与保存",
+      "bounding": [940, 310, 320, 350],
+      "color": "#8e2323"
+    },
+    {
+      "title": "PBR 通道生成",
+      "bounding": [1240, 60, 320, 750],
+      "color": "#238e6b"
+    }
+  ],
+  "config": {
+    "texture_presets": {
+      "ground_dirt": {
+        "prompt": "seamless dirt ground texture, earthy brown colors, small rocks and pebbles, natural terrain, game ground material, top-down view",
+        "size": 1024,
+        "label": "地面 - 泥土"
+      },
+      "ground_grass": {
+        "prompt": "seamless grass texture, green meadow, dense grass blades, natural variation, top-down view, game terrain material",
+        "size": 1024,
+        "label": "地面 - 草地"
+      },
+      "wall_stone": {
+        "prompt": "seamless stone wall texture, medieval castle bricks, grey stone blocks, mortar lines, weathered surface, game wall material",
+        "size": 1024,
+        "label": "墙壁 - 石砖"
+      },
+      "wall_metal": {
+        "prompt": "seamless metal panel texture, sci-fi wall, brushed steel, rivets and panel lines, industrial surface, game wall material",
+        "size": 1024,
+        "label": "墙壁 - 金属"
+      },
+      "wood_floor": {
+        "prompt": "seamless wooden floor texture, hardwood planks, natural wood grain, warm brown tones, game floor material, top-down view",
+        "size": 1024,
+        "label": "地板 - 木纹"
+      },
+      "fabric": {
+        "prompt": "seamless fabric texture, woven cloth material, thread pattern, textile surface, game material, close-up",
+        "size": 512,
+        "label": "布料 - 织物"
+      }
+    },
+    "output_channels": ["diffuse", "normal", "roughness", "metallic", "height"],
+    "recommended_sizes": [256, 512, 1024, 2048]
+  }
+}

@@ -1,0 +1,153 @@
+[gd_scene load_steps=7 format=3 uid="uid://platformer_main"]
+
+[ext_resource type="Script" uid="uid://player_controller" path="res://scripts/player_controller.gd" id="1_player_script"]
+[ext_resource type="Script" uid="uid://enemy_ai" path="res://scripts/enemy_ai.gd" id="2_enemy_script"]
+[ext_resource type="PackedScene" uid="uid://camera_2d" path="res://scenes/camera_2d.tscn" id="3_camera"]
+
+[sub_resource type="RectangleShape2D" id="RectShape_player"]
+size = Vector2(32, 48)
+
+[sub_resource type="RectangleShape2D" id="RectShape_enemy"]
+size = Vector2(32, 32)
+
+[sub_resource type="RectangleShape2D" id="RectShape_floor"]
+size = Vector2(1920, 32)
+
+; ============================================
+; 根节点 - Game World
+; ============================================
+[node name="GameWorld" type="Node2D"]
+
+[node name="Background" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.2, 0.3, 0.5, 1)
+z_index = -100
+
+[node name="GameCamera" parent="." instance=ExtResource("3_camera")]
+
+; ============================================
+; TileMap - 关卡地形
+; ============================================
+[node name="TileMap" type="TileMapLayer" parent="."]
+tile_set = null
+; AI_CUSTOM_TILEMAP: 在此处设置你的 tile set 资源
+z_index = 0
+
+; ============================================
+; 静态碰撞体 - 地面
+; ============================================
+[node name="Ground" type="StaticBody2D" parent="."]
+position = Vector2(960, 1040)
+collision_layer = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Ground"]
+shape = SubResource("RectShape_floor")
+
+[node name="GroundSprite" type="ColorRect" parent="Ground"]
+size = Vector2(1920, 32)
+color = Color(0.3, 0.6, 0.3, 1)
+
+; ============================================
+; 玩家 - CharacterBody2D
+; ============================================
+[node name="Player" type="CharacterBody2D" parent="." groups=["player"]]
+position = Vector2(200, 950)
+collision_layer = 2
+collision_mask = 5
+script = ExtResource("1_player_script")
+move_speed = 300.0
+jump_velocity = -450.0
+max_health = 100
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Player"]
+position = Vector2(0, -8)
+shape = SubResource("RectShape_player")
+
+[node name="PlayerSprite" type="ColorRect" parent="Player"]
+position = Vector2(-16, -32)
+size = Vector2(32, 48)
+color = Color(0.3, 0.6, 1, 1)
+; AI_CUSTOM_SPRITE: 替换为 AnimatedSprite2D 节点
+
+[node name="HealthBar" type="ProgressBar" parent="Player"]
+offset_left = -30
+offset_top = -50
+offset_right = 30
+offset_bottom = -45
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
+; ============================================
+; 敌人组 - CharacterBody2D
+; ============================================
+[node name="Enemies" type="Node2D" parent="."]
+
+[node name="Enemy1" type="CharacterBody2D" parent="Enemies"]
+position = Vector2(600, 1010)
+collision_layer = 4
+collision_mask = 3
+script = ExtResource("2_enemy_script")
+patrol_speed = 100.0
+detection_range = 200.0
+max_health = 50
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Enemies/Enemy1"]
+shape = SubResource("RectShape_enemy")
+
+[node name="EnemySprite" type="ColorRect" parent="Enemies/Enemy1"]
+position = Vector2(-16, -32)
+size = Vector2(32, 32)
+color = Color(1, 0.3, 0.3, 1)
+
+[node name="DetectionArea" type="Area2D" parent="Enemies/Enemy1"]
+collision_layer = 0
+collision_mask = 2
+
+[node name="DetectionShape" type="CollisionShape2D" parent="Enemies/Enemy1/DetectionArea"]
+shape = SubResource("RectShape_enemy")
+; AI_CUSTOM_ENEMY: 添加更多敌人节点
+
+; ============================================
+; 可收集物品
+; ============================================
+[node name="Collectibles" type="Node2D" parent="."]
+
+[node name="Coin1" type="Area2D" parent="Collectibles" groups=["collectible"]]
+position = Vector2(400, 980)
+collision_layer = 8
+collision_mask = 2
+
+[node name="CoinSprite" type="ColorRect" parent="Collectibles/Coin1"]
+position = Vector2(-8, -8)
+size = Vector2(16, 16)
+color = Color(1, 0.85, 0.1, 1)
+
+[node name="CoinShape" type="CollisionShape2D" parent="Collectibles/Coin1"]
+shape = SubResource("RectShape_enemy")
+; AI_CUSTOM_COLLECTIBLE: 添加更多收集物
+
+; ============================================
+; UI 层
+; ============================================
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="ScoreLabel" type="Label" parent="UI"]
+offset_left = 20
+offset_top = 20
+offset_right = 200
+offset_bottom = 50
+text = "分数: 0"
+theme_override_font_sizes/font_size = 24
+
+[node name="HealthLabel" type="Label" parent="UI"]
+offset_left = 20
+offset_top = 50
+offset_right = 200
+offset_bottom = 80
+text = "生命: 100"
+theme_override_font_sizes/font_size = 18
+
+; AI_CUSTOM_UI: 添加自定义 UI 元素

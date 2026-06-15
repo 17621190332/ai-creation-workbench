@@ -1,0 +1,321 @@
+{
+  "version": "1.0",
+  "name": "AI创作工作台 - 文生图工作流",
+  "description": "基于 SD3.5/Flux 的基础文生图工作流，支持提示词生成高质量游戏美术资源",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "CheckpointLoaderSimple",
+      "title": "加载模型",
+      "pos": [50, 100],
+      "inputs": [
+        {
+          "name": "ckpt_name",
+          "type": "combo",
+          "value": "sd3.5_large.safetensors",
+          "options": [
+            "sd3.5_large.safetensors",
+            "sd3.5_medium.safetensors",
+            "flux_dev.safetensors",
+            "flux_schnell.safetensors"
+          ]
+        }
+      ],
+      "outputs": [
+        {"name": "MODEL", "type": "MODEL", "links": [1]},
+        {"name": "CLIP", "type": "CLIP", "links": [2]},
+        {"name": "VAE", "type": "VAE", "links": [3]}
+      ]
+    },
+    {
+      "id": 2,
+      "type": "CLIPTextEncode",
+      "title": "正向提示词",
+      "pos": [50, 350],
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": [2]
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "multiline": true,
+          "value": "masterpiece, best quality, game art, concept art, detailed, sharp focus, professional game asset"
+        }
+      ],
+      "outputs": [
+        {"name": "CONDITIONING", "type": "CONDITIONING", "links": [4]}
+      ]
+    },
+    {
+      "id": 3,
+      "type": "CLIPTextEncode",
+      "title": "负向提示词",
+      "pos": [50, 520],
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": [2]
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "multiline": true,
+          "value": "worst quality, low quality, blurry, distorted, deformed, ugly, bad anatomy, watermark, text, signature"
+        }
+      ],
+      "outputs": [
+        {"name": "CONDITIONING", "type": "CONDITIONING", "links": [5]}
+      ]
+    },
+    {
+      "id": 4,
+      "type": "EmptyLatentImage",
+      "title": "图像尺寸",
+      "pos": [50, 690],
+      "inputs": [
+        {
+          "name": "width",
+          "type": "int",
+          "value": 1024,
+          "min": 64,
+          "max": 8192,
+          "step": 8
+        },
+        {
+          "name": "height",
+          "type": "int",
+          "value": 1024,
+          "min": 64,
+          "max": 8192,
+          "step": 8
+        },
+        {
+          "name": "batch_size",
+          "type": "int",
+          "value": 1,
+          "min": 1,
+          "max": 64
+        }
+      ],
+      "outputs": [
+        {"name": "LATENT", "type": "LATENT", "links": [6]}
+      ]
+    },
+    {
+      "id": 5,
+      "type": "KSamplerAdvanced",
+      "title": "采样器",
+      "pos": [350, 350],
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [1]
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": [4]
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "links": [5]
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "links": [6]
+        },
+        {
+          "name": "add_noise",
+          "type": "boolean",
+          "value": true
+        },
+        {
+          "name": "noise_seed",
+          "type": "int",
+          "value": 42,
+          "control_after_generate": "randomize"
+        },
+        {
+          "name": "steps",
+          "type": "int",
+          "value": 28,
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "cfg",
+          "type": "float",
+          "value": 7.0,
+          "min": 0.0,
+          "max": 100.0,
+          "step": 0.5
+        },
+        {
+          "name": "sampler_name",
+          "type": "combo",
+          "value": "euler",
+          "options": ["euler", "euler_ancestral", "heun", "dpm_2", "dpm_2_ancestral", "dpmpp_2m", "dpmpp_2m_sde", "dpmpp_3m_sde", "lcm"]
+        },
+        {
+          "name": "scheduler",
+          "type": "combo",
+          "value": "normal",
+          "options": ["normal", "karras", "exponential", "sgm_uniform", "simple", "ddim_uniform"]
+        },
+        {
+          "name": "start_at_step",
+          "type": "int",
+          "value": 0
+        },
+        {
+          "name": "end_at_step",
+          "type": "int",
+          "value": 10000
+        },
+        {
+          "name": "return_with_leftover_noise",
+          "type": "boolean",
+          "value": false
+        }
+      ],
+      "outputs": [
+        {"name": "LATENT", "type": "LATENT", "links": [7]}
+      ]
+    },
+    {
+      "id": 6,
+      "type": "VAEDecode",
+      "title": "VAE 解码",
+      "pos": [650, 350],
+      "inputs": [
+        {
+          "name": "vae",
+          "type": "VAE",
+          "links": [3]
+        },
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "links": [7]
+        }
+      ],
+      "outputs": [
+        {"name": "IMAGE", "type": "IMAGE", "links": [8]}
+      ]
+    },
+    {
+      "id": 7,
+      "type": "PreviewImage",
+      "title": "预览图像",
+      "pos": [950, 350],
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [8]
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "SaveImage",
+      "title": "保存图像",
+      "pos": [950, 550],
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [8]
+        },
+        {
+          "name": "filename_prefix",
+          "type": "string",
+          "value": "ai_workbench/generated"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "LoraLoader",
+      "title": "LoRA 加载器 (可选)",
+      "pos": [350, 100],
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [1]
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": [2]
+        },
+        {
+          "name": "lora_name",
+          "type": "combo",
+          "value": "None",
+          "options": ["None", "game_art_style.safetensors", "pixel_art.safetensors", "fantasy_concept.safetensors"]
+        },
+        {
+          "name": "strength_model",
+          "type": "float",
+          "value": 1.0,
+          "min": -100.0,
+          "max": 100.0,
+          "step": 0.01
+        },
+        {
+          "name": "strength_clip",
+          "type": "float",
+          "value": 1.0,
+          "min": -100.0,
+          "max": 100.0,
+          "step": 0.01
+        }
+      ],
+      "outputs": [
+        {"name": "MODEL", "type": "MODEL", "links": [10]},
+        {"name": "CLIP", "type": "CLIP", "links": [11]}
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "title": "模型加载",
+      "bounding": [40, 60, 280, 100],
+      "color": "#3f789e"
+    },
+    {
+      "title": "提示词",
+      "bounding": [40, 310, 280, 300],
+      "color": "#6b8e23"
+    },
+    {
+      "title": "采样与生成",
+      "bounding": [340, 310, 280, 350],
+      "color": "#8e6b23"
+    },
+    {
+      "title": "输出",
+      "bounding": [940, 310, 280, 350],
+      "color": "#8e2323"
+    }
+  ],
+  "config": {
+    "default_prompt_prefix": "game asset, high quality, professional game development, ",
+    "default_negative": "low quality, blurry, distorted, deformed, watermark, text, signature",
+    "supported_sizes": [
+      {"width": 512, "height": 512, "label": "512x512 (图标)"},
+      {"width": 1024, "height": 1024, "label": "1024x1024 (标准)"},
+      {"width": 1920, "height": 1080, "label": "1920x1080 (横版)"},
+      {"width": 1080, "height": 1920, "label": "1080x1920 (竖版)"}
+    ]
+  }
+}
